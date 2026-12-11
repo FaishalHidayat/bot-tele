@@ -1,0 +1,26 @@
+{
+  "name": "tg-bot-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Demo & pengujian agentic AI: bot Telegram saling berkirim pesan di grup uji milik sendiri",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "node scripts/check-env.mjs && wrangler d1 migrations apply tg_bot_demo --remote && wrangler deploy",
+    "test": "vitest run",
+    "lint": "eslint . && tsc --noEmit"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.173.1"
+  }
+}

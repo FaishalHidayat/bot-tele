@@ -1,3 +1,4 @@
+-- Skema awal (sama dengan schema.sql versi pertama). Aman dijalankan ulang.
 CREATE TABLE IF NOT EXISTS conversations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   scenario TEXT NOT NULL,

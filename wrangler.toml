@@ -1,18 +1,24 @@
 name = "tg-bot-demo"
-main = "src/index.js"
+main = "src/index.ts"
 compatibility_date = "2026-06-01"
 
+[observability]
+enabled = true
+
 [triggers]
-# Setiap 2 jam memulai satu percakapan uji. Ubah sesuai kebutuhan.
+# Setiap 2 jam: pemeliharaan + memulai satu percakapan uji. Ubah sesuai kebutuhan.
 crons = ["0 */2 * * *"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "tg_bot_demo"
 database_id = "ISI_DENGAN_ID_D1_ANDA"
+migrations_dir = "migrations"
 
 [vars]
 CHAT_ID = "ISI_ID_GRUP_TELEGRAM"      # contoh: -1001234567890
 ADMIN_USER_ID = "ISI_ID_TELEGRAM_ANDA" # untuk perintah /demo dan /report
 MAX_PER_HOUR = "20"
 MAX_DEPTH = "6"
+
+# Secret (JANGAN taruh di file ini): BOTS_JSON, WEBHOOK_SECRET, ADMIN_KEY
