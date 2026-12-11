@@ -16,7 +16,7 @@ export function buildCsv(rows: LogRow[]): string {
     return `"${s.replace(/"/g, '""')}"`;
   };
   const lines = rows.map((r) => logRowValues(r).map(esc).join(','));
-  return '﻿' + [LOG_HEADER.join(','), ...lines].join('\r\n'); // BOM agar Excel membaca UTF-8
+  return '\uFEFF' + [LOG_HEADER.join(','), ...lines].join('\r\n'); // BOM agar Excel membaca UTF-8
 }
 
 export function isFailed(status: string): boolean {

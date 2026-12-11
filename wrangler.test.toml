@@ -1,0 +1,10 @@
+# Konfigurasi khusus pengujian (Vitest). Tanpa binding AI (di-mock di uji) dan tanpa Cron.
+name = "tg-bot-demo-test"
+main = "src/index.ts"
+compatibility_date = "2026-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tg_bot_demo_test"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
