@@ -149,3 +149,41 @@ export async function maintenance(env: Env): Promise<{ stalled: number; purged: 
   ]);
   return { stalled: a.meta.changes ?? 0, purged: b.meta.changes ?? 0 };
 }
+
+// ---------------------------------------------------------------
+// Riwayat pesan & pemakaian token (mode llm)
+// ---------------------------------------------------------------
+export interface MessageRow {
+  step: number;
+  sender: string;
+  role: string;
+  text: string;
+}
+
+export async function insertMessage(env: Env, convId: number, step: number, sender: string, role: string, text: string) {
+  await env.DB.prepare('INSERT INTO messages (conv_id, step, sender, role, text) VALUES (?,?,?,?,?)')
+    .bind(convId, step, sender, role, text)
+    .run();
+}
+
+export async function getMessages(env: Env, convId: number, limit = 20): Promise<MessageRow[]> {
+  const { results } = await env.DB.prepare(
+    'SELECT step, sender, role, text FROM (SELECT * FROM messages WHERE conv_id = ? ORDER BY step DESC LIMIT ?) ORDER BY step',
+  )
+    .bind(convId, limit)
+    .all<MessageRow>();
+  return results;
+}
+
+export async function getTokensToday(env: Env): Promise<number> {
+  const r = await env.DB.prepare('SELECT tokens FROM ai_usage WHERE date = ?').bind(wibNow().date).first<{ tokens: number }>();
+  return r?.tokens ?? 0;
+}
+
+export async function addTokens(env: Env, tokens: number): Promise<void> {
+  await env.DB.prepare(
+    'INSERT INTO ai_usage (date, tokens, calls) VALUES (?, ?, 1) ON CONFLICT(date) DO UPDATE SET tokens = tokens + excluded.tokens, calls = calls + 1',
+  )
+    .bind(wibNow().date, Math.max(0, Math.round(tokens)))
+    .run();
+}

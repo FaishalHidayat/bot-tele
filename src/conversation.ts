@@ -6,6 +6,7 @@ import {
   createConversation,
   getConversation,
   insertLog,
+  insertMessage,
   setStatus,
   type Conversation,
   type LogRow,
@@ -100,7 +101,12 @@ async function sendStep(
       console.error('onLog error', e);
     }
   }
-  if (!res.ok) await setStatus(env, conv.id, 'failed');
+  if (res.ok) {
+    // Riwayat untuk konteks LLM.
+    await insertMessage(env, conv.id, step + 1, from.name, roleForStep(SCENARIOS[conv.scenario], step), composed.text);
+  } else {
+    await setStatus(env, conv.id, 'failed');
+  }
   return { ok: res.ok, end };
 }
 

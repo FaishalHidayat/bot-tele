@@ -15,10 +15,20 @@ database_name = "tg_bot_demo"
 database_id = "ISI_DENGAN_ID_D1_ANDA"
 migrations_dir = "migrations"
 
+[ai]
+binding = "AI"   # Workers AI untuk MODE=llm
+
 [vars]
 CHAT_ID = "ISI_ID_GRUP_TELEGRAM"      # contoh: -1001234567890
 ADMIN_USER_ID = "ISI_ID_TELEGRAM_ANDA" # untuk perintah /demo dan /report
 MAX_PER_HOUR = "20"
 MAX_DEPTH = "6"
+
+# Mode percakapan: "template" (skenario tetap) atau "llm" (Workers AI + fallback template)
+MODE = "template"
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+LLM_TIMEOUT_MS = "8000"
+MAX_AI_TOKENS_PER_DAY = "20000"
+MAX_REPLY_CHARS = "280"
 
 # Secret (JANGAN taruh di file ini): BOTS_JSON, WEBHOOK_SECRET, ADMIN_KEY
