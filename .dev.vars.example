@@ -1,0 +1,9 @@
+# Salin menjadi .dev.vars untuk `wrangler dev` (file .dev.vars diabaikan git).
+# Nilai di sini menimpa [vars] di wrangler.toml saat pengembangan lokal.
+BOTS_JSON=[{"name":"alpha","username":"alpha_test_bot","token":"123456789:GANTI_DENGAN_TOKEN_BOT_ALPHA_xxxxxxxx"},{"name":"beta","username":"beta_test_bot","token":"987654321:GANTI_DENGAN_TOKEN_BOT_BETA_xxxxxxxxx"}]
+WEBHOOK_SECRET=ganti_dengan_string_acak_32_karakter
+ADMIN_KEY=ganti-dengan-kunci-admin-acak
+CHAT_ID=-1001234567890
+ADMIN_USER_ID=123456789
+# Jeda mengetik lebih singkat saat lokal
+TYPING_DELAY_MS=200,500

@@ -6,6 +6,9 @@
   "description": "Demo & pengujian agentic AI: bot Telegram saling berkirim pesan di grup uji milik sendiri",
   "scripts": {
     "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply tg_bot_demo --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tg_bot_demo --remote",
+    "check-env": "node scripts/check-env.mjs",
     "deploy": "node scripts/check-env.mjs && wrangler d1 migrations apply tg_bot_demo --remote && wrangler deploy",
     "test": "vitest run",
     "lint": "eslint . && tsc --noEmit"
