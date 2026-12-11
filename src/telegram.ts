@@ -92,3 +92,16 @@ export async function sendDocument(
     return { ok: false, description: `network error: ${redact(String((e as Error)?.message ?? e))}` };
   }
 }
+
+// Username bot dari getMe, di-cache per isolate. Dipakai bila BOTS_JSON tidak menyertakan username.
+const usernameCache = new Map<number, string>();
+
+export async function botUsername(bot: Bot): Promise<string | null> {
+  if (bot.username) return bot.username;
+  const hit = usernameCache.get(bot.id);
+  if (hit) return hit;
+  const r = await tg<TgUser>(bot, 'getMe', {});
+  if (!r.ok || !r.result?.username) return null;
+  usernameCache.set(bot.id, r.result.username);
+  return r.result.username;
+}

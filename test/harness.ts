@@ -64,12 +64,18 @@ export class Harness {
         message_id: ++this.msgId,
         date: Math.floor(Date.now() / 1000),
         chat: { id: Number(b.chat_id), type: 'supergroup' },
-        from: { id: TEST_BOTS.indexOf(bot) + 1, is_bot: true, first_name: bot.name, username: bot.username },
+        from: { id: Number(bot.token.split(':')[0]), is_bot: true, first_name: bot.name, username: bot.username },
         text: String(b.text),
         reply_to_message: reply ? ({ message_id: reply.message_id } as TgMessage) : undefined,
       };
       this.outbox.push(msg);
       return Response.json({ ok: true, result: msg });
+    }
+    if (method === 'getMe') {
+      return Response.json({
+        ok: true,
+        result: { id: Number(bot.token.split(':')[0]), is_bot: true, first_name: bot.name, username: bot.username, can_read_all_group_messages: true },
+      });
     }
     return Response.json({ ok: true, result: true });
   }
@@ -137,7 +143,7 @@ export class Harness {
 
 export async function resetDb(e: Env = env as unknown as Env) {
   await e.DB.batch(
-    ['conversations', 'seen_updates', 'log', 'messages', 'ai_usage'].map((t) => e.DB.prepare(`DELETE FROM ${t}`)),
+    ['conversations', 'seen_updates', 'log', 'messages', 'ai_usage', 'seen_chats'].map((t) => e.DB.prepare(`DELETE FROM ${t}`)),
   );
 }
 

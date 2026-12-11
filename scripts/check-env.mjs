@@ -65,13 +65,17 @@ if (!local) {
   else ok.push('database_id terisi');
 }
 
+// CHAT_ID & ADMIN_USER_ID boleh di [vars] atau sebagai secret (disarankan untuk repo publik).
+const asSecret = new Set();
 const chatId = val('CHAT_ID');
-if (!chatId || PLACEHOLDER.test(chatId)) errors.push('CHAT_ID belum diisi');
+if (chatId === undefined && !local) asSecret.add('CHAT_ID');
+else if (!chatId || PLACEHOLDER.test(chatId)) errors.push('CHAT_ID belum diisi');
 else if (!/^-\d+$/.test(chatId)) errors.push(`CHAT_ID harus angka negatif (ID grup), sekarang "${chatId}"`);
 else ok.push(`CHAT_ID = ${chatId}`);
 
 const adminId = val('ADMIN_USER_ID');
-if (!adminId || PLACEHOLDER.test(adminId)) errors.push('ADMIN_USER_ID belum diisi');
+if (adminId === undefined && !local) asSecret.add('ADMIN_USER_ID');
+else if (!adminId || PLACEHOLDER.test(adminId)) errors.push('ADMIN_USER_ID belum diisi');
 else if (!/^\d+$/.test(adminId)) errors.push(`ADMIN_USER_ID harus angka, sekarang "${adminId}"`);
 else ok.push(`ADMIN_USER_ID = ${adminId}`);
 
@@ -94,6 +98,7 @@ if (sheets === 'on' && !val('SHEET_ID')) errors.push('SHEETS_SYNC=on tetapi SHEE
 // ---------------------------------------------------------------
 const required = ['BOTS_JSON', 'WEBHOOK_SECRET', 'ADMIN_KEY'];
 if (sheets === 'on') required.push('GOOGLE_SERVICE_ACCOUNT_JSON');
+required.push(...asSecret);
 
 function checkBotsJson(raw) {
   let bots;

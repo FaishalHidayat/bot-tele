@@ -12,15 +12,17 @@ crons = ["0 */2 * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "tg_bot_demo"
-database_id = "ISI_DENGAN_ID_D1_ANDA"
+database_id = "0f1e5574-582c-440b-9a83-b2d836a6379d"
 migrations_dir = "migrations"
 
 [ai]
 binding = "AI"   # Workers AI untuk MODE=llm
 
 [vars]
-CHAT_ID = "ISI_ID_GRUP_TELEGRAM"      # contoh: -1001234567890
-ADMIN_USER_ID = "ISI_ID_TELEGRAM_ANDA" # untuk perintah /demo dan /report
+# CHAT_ID (ID grup uji) dan ADMIN_USER_ID (ID Telegram admin) disimpan sebagai SECRET,
+# bukan di sini, karena repo ini publik:
+#   npx wrangler secret put CHAT_ID
+#   npx wrangler secret put ADMIN_USER_ID
 MAX_PER_HOUR = "20"
 MAX_DEPTH = "6"
 
@@ -36,5 +38,5 @@ SHEETS_SYNC = "off"
 SHEET_ID = ""          # ID dari URL spreadsheet: docs.google.com/spreadsheets/d/<SHEET_ID>/edit
 SHEET_TAB = "Log"
 
-# Secret (JANGAN taruh di file ini): BOTS_JSON, WEBHOOK_SECRET, ADMIN_KEY
+# Secret (JANGAN taruh di file ini): BOTS_JSON, WEBHOOK_SECRET, ADMIN_KEY, CHAT_ID, ADMIN_USER_ID
 # Opsional bila SHEETS_SYNC=on: GOOGLE_SERVICE_ACCOUNT_JSON

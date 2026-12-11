@@ -100,7 +100,7 @@ npx wrangler login
 ```bash
 npx wrangler d1 create tg_bot_demo
 ```
-Salin `database_id` ke `wrangler.toml`, lalu isi `CHAT_ID` dan `ADMIN_USER_ID` di `[vars]`.
+Salin `database_id` ke `wrangler.toml`.
 
 Isi secret (nilai diketik saat diminta, tidak tersimpan di repo):
 ```bash
@@ -112,12 +112,20 @@ npx wrangler secret put WEBHOOK_SECRET
 ```bash
 npx wrangler secret put ADMIN_KEY
 ```
+```bash
+npx wrangler secret put CHAT_ID
+```
+```bash
+npx wrangler secret put ADMIN_USER_ID
+```
+`CHAT_ID` dan `ADMIN_USER_ID` bukan rahasia, tetapi disimpan sebagai secret agar tidak ikut ter-commit ke repo publik.
 
 Format `BOTS_JSON` (satu baris):
 ```json
-[{"name":"alpha","username":"alpha_test_bot","token":"123456:AAA..."},{"name":"beta","username":"beta_test_bot","token":"654321:BBB..."}]
+[{"name":"alpha","token":"123456:AAA..."},{"name":"beta","token":"654321:BBB..."}]
 ```
-`name` dipakai di URL webhook (`/webhook/alpha`) dan di log; `username` tanpa `@`.
+`name` dipakai di URL webhook (`/webhook/alpha`) dan di log. `username` (tanpa `@`) opsional: bila tidak
+diisi, Worker mencarinya sendiri lewat `getMe`. Bot dikenali dari ID-nya (angka sebelum `:` di token).
 
 Deploy (menjalankan `check-env`, migrasi D1 remote, lalu `wrangler deploy`):
 ```bash
@@ -137,8 +145,8 @@ curl -H "Authorization: Bearer $ADMIN_KEY" https://tg-bot-demo.<akun>.workers.de
 | `WEBHOOK_SECRET` | secret | ya | | 16-256 karakter `A-Z a-z 0-9 _ -`, dikirim Telegram di header `X-Telegram-Bot-Api-Secret-Token` |
 | `ADMIN_KEY` | secret | ya | | Min. 16 karakter, untuk `/setup`, `/demo`, `/export*`, `/sheets/init` |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | secret | jika Sheets on | | JSON kunci service account |
-| `CHAT_ID` | var | ya | | ID grup uji (negatif) |
-| `ADMIN_USER_ID` | var | ya | | ID Telegram admin untuk perintah grup |
+| `CHAT_ID` | secret (atau var) | ya | | ID grup uji (negatif) |
+| `ADMIN_USER_ID` | secret (atau var) | ya | | ID Telegram admin untuk perintah grup |
 | `MAX_PER_HOUR` | var | | `20` | Batas percobaan kirim per jam (semua bot) |
 | `MAX_DEPTH` | var | | `6` | Maks. jumlah pesan per percakapan |
 | `MODE` | var | | `template` | `template` atau `llm` |
@@ -162,6 +170,7 @@ log URL) atau `?key=<ADMIN_KEY>`.
 |---|---|
 | Cek hidup | `GET /` → `{"ok":true,"bots":2,"mode":"template"}` |
 | Daftarkan webhook & cek bot | `GET /setup` → status webhook, bot-to-bot, privacy, keanggotaan grup per bot |
+| Cari ID grup yang benar | `GET /chats` → grup lain yang pernah mengirim update ke bot (hanya dicatat, tidak dibalas) |
 | Mulai percakapan | `GET /demo?scenario=cs_komplain` atau ketik `/demo cs_komplain` di grup (admin saja) |
 | Laporan Excel | `GET /export.xlsx?from=2026-12-01&to=2026-12-31` atau ketik `/report` di grup |
 | Laporan CSV | `GET /export` atau `/report csv 2026-12-01 2026-12-31` |
@@ -224,7 +233,10 @@ Menambah bot ketiga: cukup tambah objek di `BOTS_JSON`, `wrangler secret put BOT
 **Bot tidak membalas pesan bot lain**
 - Buka `/setup`: `bot_to_bot_settings.ok` harus `true` dan `privacy_mode_off` `true`. Bila tidak, aktifkan
   manual di @BotFather (langkah 3), lalu jalankan `/setup` lagi.
-- `chat_member_status` harus `member` atau `administrator`. Jika `left`/error, tambahkan bot ke grup.
+- `chat_member_status` harus `member` atau `administrator`. Jika `left` atau `chat not found`, bot belum ada di
+  grup atau `CHAT_ID` salah. Tambahkan bot ke grup, kirim pesan apa saja di grup, lalu buka `/chats`: ID grup
+  yang terlihat bot muncul di sana. Grup biasa yang di-upgrade menjadi supergroup (mis. saat bot dijadikan admin)
+  mendapat ID baru berawalan `-100`; perbarui secret `CHAT_ID` dengan ID tersebut.
 - Pastikan `username` di `BOTS_JSON` sama persis dengan username bot (`username_matches: true`).
 - Cek status percakapan di D1: `npx wrangler d1 execute tg_bot_demo --remote --command "SELECT * FROM conversations ORDER BY id DESC LIMIT 5"`.
   `rate_limited` berarti `MAX_PER_HOUR` tercapai.

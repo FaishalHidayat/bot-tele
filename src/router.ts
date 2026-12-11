@@ -1,10 +1,10 @@
 // HTTP router, webhook, perintah grup, dan Cron.
 import { ConfigError, getConfig, type Bot, type Config, type Env } from './config';
 import { handleBotMessage, startConversation, type Deps } from './conversation';
-import { maintenance, markSeen, queryLog } from './db';
+import { listForeignChats, maintenance, markSeen, queryLog, recordForeignChat } from './db';
 import { buildCsv, buildReportXlsx } from './export';
 import { SCENARIOS, scenarioNames } from './scenarios';
-import { sendDocument, tg, type TgMessage, type TgUpdate } from './telegram';
+import { botUsername, sendDocument, tg, type TgMessage, type TgUpdate } from './telegram';
 import { isIsoDate, safeEqual, wibNow } from './util';
 
 export type DepsFactory = (env: Env, cfg: Config) => Deps;
@@ -64,7 +64,12 @@ async function handleCommand(env: Env, cfg: Config, deps: Deps, me: Bot, msg: Tg
   const [, cmd, target, argStr = ''] = m;
 
   // Satu bot saja yang menjawab: bot yang disebut (@nama_bot) atau bot pertama.
-  const addressed = target ? cfg.bots.find((b) => b.username.toLowerCase() === target.toLowerCase()) : cfg.bots[0];
+  let addressed: Bot | undefined = cfg.bots[0];
+  if (target) {
+    // Perintah ditujukan ke @bot tertentu: hanya bot itu yang menjawab (bila memang bot kita).
+    const mine = (await botUsername(me))?.toLowerCase() === target.toLowerCase();
+    addressed = mine ? me : undefined;
+  }
   if (!addressed || addressed.name !== me.name) return;
   if (String(msg.from?.id) !== cfg.adminUserId) return;
 
@@ -127,8 +132,16 @@ export async function handleUpdate(
   opts: AppOptions,
 ): Promise<void> {
   const msg = update.message;
-  // Hanya grup uji milik sendiri; pesan dari grup/chat lain diabaikan.
-  if (!msg || String(msg.chat?.id) !== cfg.chatId || !msg.from) return;
+  if (!msg?.chat) return;
+  // Hanya grup uji milik sendiri; pesan dari grup/chat lain tidak dibalas, hanya dicatat
+  // (ID + judul) agar CHAT_ID yang benar bisa dilihat di /chats.
+  if (String(msg.chat.id) !== cfg.chatId) {
+    if (msg.chat.type === 'group' || msg.chat.type === 'supergroup') {
+      await recordForeignChat(env, String(msg.chat.id), msg.chat.type, msg.chat.title ?? '', bot.name);
+    }
+    return;
+  }
+  if (!msg.from) return;
   if (typeof update.update_id !== 'number') return;
 
   // Deduplikasi (Telegram mengulang webhook bila respons lambat/gagal).
@@ -163,11 +176,13 @@ async function setup(url: URL, env: Env, cfg: Config) {
       const r = await tg<{ status: string }>(bot, 'getChatMember', { chat_id: cfg.chatId, user_id: me.result.id });
       member = r.ok ? r.result : { status: `error: ${r.description}` };
     }
-    const usernameMatches = me.result?.username?.toLowerCase() === bot.username.toLowerCase();
+    const usernameMatches = !bot.username || me.result?.username?.toLowerCase() === bot.username.toLowerCase();
     out.push({
       bot: bot.name,
       webhook: { ok: webhook.ok, description: webhook.description },
       bot_to_bot_settings: { ok: settings.ok, description: settings.description },
+      username: me.result?.username ?? null,
+      token_valid: me.ok,
       username_matches: me.ok ? usernameMatches : null,
       privacy_mode_off: me.result?.can_read_all_group_messages ?? null,
       chat_member_status: member?.status ?? null,
@@ -218,6 +233,9 @@ export function createApp(opts: AppOptions): ExportedHandler<Env> {
       if (!isAuthed(request, url, env)) return new Response('forbidden', { status: 403 });
 
       if (url.pathname === '/setup') return json(await setup(url, env, cfg));
+
+      // Grup lain yang pernah mengirim update ke bot (bantu cari CHAT_ID yang benar).
+      if (url.pathname === '/chats') return json({ configured_chat_id: cfg.chatId, other_groups_seen: await listForeignChats(env) });
 
       // Mulai satu percakapan uji manual: /demo?scenario=cs_komplain
       if (url.pathname === '/demo') {

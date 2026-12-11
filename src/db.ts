@@ -187,3 +187,19 @@ export async function addTokens(env: Env, tokens: number): Promise<void> {
     .bind(wibNow().date, Math.max(0, Math.round(tokens)))
     .run();
 }
+
+// ---------------------------------------------------------------
+// Diagnostik grup lain (untuk menemukan CHAT_ID)
+// ---------------------------------------------------------------
+export async function recordForeignChat(env: Env, chatId: string, type: string, title: string, bot: string) {
+  await env.DB.prepare(
+    "INSERT INTO seen_chats (chat_id, type, title, bot, last_seen) VALUES (?,?,?,?,datetime('now')) ON CONFLICT(chat_id) DO UPDATE SET type=excluded.type, title=excluded.title, bot=excluded.bot, last_seen=excluded.last_seen",
+  )
+    .bind(chatId, type, title, bot)
+    .run();
+}
+
+export async function listForeignChats(env: Env) {
+  const { results } = await env.DB.prepare('SELECT chat_id, type, title, bot, last_seen FROM seen_chats ORDER BY last_seen DESC LIMIT 20').all();
+  return results;
+}

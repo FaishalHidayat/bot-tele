@@ -12,7 +12,7 @@ import {
   type LogRow,
 } from './db';
 import { SCENARIOS, roleForStep, scenarioNames, type Role } from './scenarios';
-import { tg, type TgMessage } from './telegram';
+import { botUsername, tg, type TgMessage } from './telegram';
 import { rand, sleep } from './util';
 
 /** Hook opsional dipanggil setiap baris log tercatat (dipakai sinkron Google Sheets). */
@@ -63,6 +63,8 @@ async function sendStep(
   // Batas kedalaman berlaku di semua mode.
   const end = composed.end || step + 1 >= cfg.maxDepth;
 
+  const toUsername = await botUsername(to);
+
   // Tandai selesai SEBELUM mengirim: balasan bot lawan bisa datang lebih cepat dari UPDATE berikutnya.
   if (end) await setStatus(env, conv.id, 'done');
 
@@ -74,12 +76,15 @@ async function sendStep(
 
   const payload: Record<string, unknown> = {
     chat_id: cfg.chatId,
-    text: `@${to.username} ${composed.text}\n${tagFor(conv.id)}`,
+    text: `@${toUsername} ${composed.text}\n${tagFor(conv.id)}`,
     link_preview_options: { is_disabled: true },
   };
   // allow_sending_without_reply: tetap terkirim walau pesan yang dibalas sudah dihapus.
   if (replyTo) payload.reply_parameters = { message_id: replyTo, allow_sending_without_reply: true };
-  const res = await tg<TgMessage>(from, 'sendMessage', payload);
+  // Tanpa username lawan, mention tidak bisa dibuat dan bot lawan mungkin tidak menerima pesan.
+  const res = toUsername
+    ? await tg<TgMessage>(from, 'sendMessage', payload)
+    : { ok: false, description: `username bot ${to.name} tidak diketahui (getMe gagal)` };
 
   let status = res.ok ? 'sent' : `failed: ${res.description || 'unknown'}`;
   if (res.ok && composed.note) status = `sent (${composed.note})`;
@@ -146,9 +151,10 @@ export async function startConversation(
 
 /** Bot `me` menerima pesan dari bot lain di grup. Balas bila memang gilirannya. */
 export async function handleBotMessage(env: Env, cfg: Config, deps: Deps, me: Bot, msg: TgMessage): Promise<void> {
-  const fromUsername = msg.from?.username?.toLowerCase();
-  if (!fromUsername || fromUsername === me.username.toLowerCase()) return;
-  const sender = cfg.bots.find((b) => b.username.toLowerCase() === fromUsername);
+  // Kenali pengirim dari ID pengguna (angka di token), tidak bergantung pada username.
+  const fromId = msg.from?.id;
+  if (!fromId || fromId === me.id) return;
+  const sender = cfg.bots.find((b) => b.id === fromId);
   if (!sender) return; // bot asing di grup: abaikan
 
   const m = (msg.text || '').match(/#c(\d+)\b/);

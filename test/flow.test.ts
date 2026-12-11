@@ -86,7 +86,8 @@ describe('alur percakapan template', () => {
     const opening = h.outbox[0];
     // Bot pembuka menerima pesan lawan yang palsu (seolah dari lawan) di langkah yang bukan gilirannya:
     // giliran saat ini (step 1) adalah B, jadi bot A harus diam.
-    const fake = { ...opening, from: { ...opening.from!, username: TEST_BOTS.find((b) => b.name === body.to)!.username } };
+    const other = TEST_BOTS.find((b) => b.name === body.to)!;
+    const fake = { ...opening, from: { ...opening.from!, id: Number(other.token.split(':')[0]), username: other.username } };
     await h.webhook(body.from, h.nextUpdate(fake));
     expect(h.sent()).toHaveLength(1);
   });
@@ -101,6 +102,9 @@ describe('alur percakapan template', () => {
     await h.webhook(receiver.name, h.nextUpdate({ ...opening, from: { id: 99, is_bot: true, first_name: 'x', username: 'asing_bot' } }));
     await h.webhook(receiver.name, h.nextUpdate({ ...opening, from: undefined }));
     expect(h.sent()).toHaveLength(1);
+    // Grup lain hanya dicatat untuk diagnostik, tidak dibalas.
+    const chats = (await (await h.get('/chats')).json()) as { other_groups_seen: { chat_id: string }[] };
+    expect(chats.other_groups_seen.map((c) => c.chat_id)).toEqual(['-100999']);
   });
 
   it('batas kedalaman menutup percakapan', async () => {
@@ -155,6 +159,21 @@ describe('alur percakapan template', () => {
     const cfg = getConfig(h.env);
     const r = await startConversation(h.env, cfg, { compose: composeTemplate }, 'tidak_ada');
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('BOTS_JSON tanpa username', () => {
+  it('username dicari lewat getMe dan percakapan tetap berjalan penuh', async () => {
+    const noUser = TEST_BOTS.map(({ name, token }) => ({ name, token }));
+    const h = new Harness({ BOTS_JSON: JSON.stringify(noUser) });
+    const { body } = await start(h, 'penawaran_paket');
+    expect(body.ok).toBe(true);
+    await h.pump();
+    expect(h.sent()).toHaveLength(SCENARIOS.penawaran_paket.steps.length);
+    const first = h.sent()[0].body as Record<string, unknown>;
+    const to = TEST_BOTS.find((b) => b.name === body.to)!;
+    expect(String(first.text).startsWith(`@${to.username} `)).toBe(true);
+    expect((await conversations())[0].status).toBe('done');
   });
 });
 

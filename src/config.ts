@@ -30,8 +30,11 @@ export interface Env {
 
 export interface Bot {
   name: string;
+  /** Username tanpa @. Boleh kosong di BOTS_JSON: dicari otomatis lewat getMe. */
   username: string;
   token: string;
+  /** ID pengguna bot = angka sebelum ':' di token. */
+  id: number;
 }
 
 export type Mode = 'template' | 'llm';
@@ -96,7 +99,7 @@ export function parseBots(raw: string | undefined, problems: string[]): Bot[] {
     return [];
   }
   if (!Array.isArray(data)) {
-    problems.push('BOTS_JSON harus berupa array: [{"name":..,"username":..,"token":..}, ...]');
+    problems.push('BOTS_JSON harus berupa array: [{"name":..,"token":..,"username"(opsional):..}, ...]');
     return [];
   }
   const bots: Bot[] = [];
@@ -108,16 +111,16 @@ export function parseBots(raw: string | undefined, problems: string[]): Bot[] {
     if (!/^[a-z0-9_-]{1,32}$/i.test(name)) {
       problems.push(`BOTS_JSON[${i}].name wajib, hanya huruf/angka/_/- (dipakai di URL webhook)`);
     }
-    if (!/^[a-z0-9_]{5,32}$/i.test(username) || !/bot$/i.test(username)) {
+    if (username && (!/^[a-z0-9_]{5,32}$/i.test(username) || !/bot$/i.test(username))) {
       problems.push(`BOTS_JSON[${i}].username tidak valid (username bot Telegram selalu berakhiran "bot")`);
     }
     if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) {
       problems.push(`BOTS_JSON[${i}].token tidak terlihat seperti token BotFather (format 123456:ABC...)`);
     }
-    bots.push({ name, username, token });
+    bots.push({ name, username, token, id: Number(token.split(':')[0]) || 0 });
   });
   if (bots.length < 2) problems.push(`Butuh minimal 2 bot di BOTS_JSON (sekarang ${bots.length})`);
-  const dup = (key: 'name' | 'username') => {
+  const dup = (key: 'name' | 'username' | 'token') => {
     const seen = new Set<string>();
     for (const b of bots) {
       const k = b[key].toLowerCase();
@@ -127,6 +130,7 @@ export function parseBots(raw: string | undefined, problems: string[]): Bot[] {
   };
   dup('name');
   dup('username');
+  dup('token');
   return bots;
 }
 
