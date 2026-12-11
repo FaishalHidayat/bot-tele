@@ -2,7 +2,7 @@
 import { ConfigError, getConfig, type Bot, type Config, type Env } from './config';
 import { handleBotMessage, startConversation, type Deps } from './conversation';
 import { maintenance, markSeen, queryLog } from './db';
-import { buildCsv } from './export';
+import { buildCsv, buildReportXlsx } from './export';
 import { SCENARIOS, scenarioNames } from './scenarios';
 import { sendDocument, tg, type TgMessage, type TgUpdate } from './telegram';
 import { isIsoDate, safeEqual, wibNow } from './util';
@@ -270,3 +270,11 @@ export function createApp(opts: AppOptions): ExportedHandler<Env> {
     },
   };
 }
+
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export const xlsxReport: ReportBuilder = async (env, _cfg, from, to) => ({
+  filename: reportName('xlsx', from, to),
+  contentType: XLSX_TYPE,
+  body: buildReportXlsx(await queryLog(env, from, to), { from, to }),
+});
