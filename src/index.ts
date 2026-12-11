@@ -3,8 +3,13 @@
 // MODE=template memakai skenario tetap; MODE=llm memakai Workers AI dengan fallback ke template.
 import { composeAuto } from './llm';
 import { createApp, csvReport, xlsxReport } from './router';
+import { sheetsHook, sheetsInit } from './sheets';
 
 export default createApp({
-  deps: () => ({ compose: composeAuto }),
+  deps: (env, cfg) => ({
+    compose: composeAuto,
+    onLog: cfg.sheetsSync ? sheetsHook(env, cfg) : undefined,
+  }),
   reports: { xlsx: xlsxReport, csv: csvReport },
+  extraRoutes: { '/sheets/init': sheetsInit },
 });
