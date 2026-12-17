@@ -2,7 +2,7 @@
 import type { Env, Mode } from './config';
 import { wibNow } from './util';
 
-export type ConvStatus = 'active' | 'done' | 'failed' | 'stalled' | 'rate_limited';
+export type ConvStatus = 'active' | 'done' | 'failed' | 'stalled' | 'rate_limited' | 'stopped';
 
 export interface Conversation {
   id: number;
@@ -202,4 +202,28 @@ export async function recordForeignChat(env: Env, chatId: string, type: string, 
 export async function listForeignChats(env: Env) {
   const { results } = await env.DB.prepare('SELECT chat_id, type, title, bot, last_seen FROM seen_chats ORDER BY last_seen DESC LIMIT 20').all();
   return results;
+}
+
+// ---------------------------------------------------------------
+// /stop, /pause, /resume
+// ---------------------------------------------------------------
+/** Hentikan semua percakapan aktif. Balasan yang sedang dalam perjalanan ikut berhenti karena klaim langkah butuh status 'active'. */
+export async function stopActiveConversations(env: Env): Promise<number> {
+  const r = await env.DB.prepare(
+    "UPDATE conversations SET status = 'stopped', updated_at = datetime('now') WHERE status = 'active'",
+  ).run();
+  return r.meta.changes ?? 0;
+}
+
+export async function isPaused(env: Env): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'paused'").first<{ value: string }>();
+  return r?.value === '1';
+}
+
+export async function setPaused(env: Env, paused: boolean): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO settings (key, value, updated_at) VALUES ('paused', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+  )
+    .bind(paused ? '1' : '0')
+    .run();
 }

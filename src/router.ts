@@ -1,7 +1,16 @@
 // HTTP router, webhook, perintah grup, dan Cron.
 import { ConfigError, getConfig, type Bot, type Config, type Env } from './config';
 import { handleBotMessage, startConversation, type Deps } from './conversation';
-import { listForeignChats, maintenance, markSeen, queryLog, recordForeignChat } from './db';
+import {
+  isPaused,
+  listForeignChats,
+  maintenance,
+  markSeen,
+  queryLog,
+  recordForeignChat,
+  setPaused,
+  stopActiveConversations,
+} from './db';
 import { buildCsv, buildReportXlsx } from './export';
 import { SCENARIOS, scenarioNames } from './scenarios';
 import { botUsername, sendDocument, tg, type TgMessage, type TgUpdate } from './telegram';
@@ -56,7 +65,7 @@ function dateRange(url: URL): { from?: string; to?: string; error?: string } {
 // ---------------------------------------------------------------
 // Perintah manusia di grup (admin saja)
 // ---------------------------------------------------------------
-const COMMAND = /^\/(demo|report|help)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/;
+const COMMAND = /^\/(demo|report|help|stop|pause|resume)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/;
 
 async function handleCommand(env: Env, cfg: Config, deps: Deps, me: Bot, msg: TgMessage, opts: AppOptions) {
   const m = (msg.text || '').trim().match(COMMAND);
@@ -86,11 +95,33 @@ async function handleCommand(env: Env, cfg: Config, deps: Deps, me: Bot, msg: Tg
       [
         'Perintah (khusus admin):',
         '/demo [skenario] - mulai satu percakapan uji',
+        '/stop - hentikan percakapan yang sedang berjalan',
+        '/pause - jeda percakapan otomatis terjadwal',
+        '/resume - lanjutkan percakapan otomatis terjadwal',
         '/report [csv|xlsx] [dari YYYY-MM-DD] [sampai YYYY-MM-DD] - kirim laporan',
         `Skenario: ${scenarioNames().join(', ')}`,
         `Mode: ${cfg.mode}`,
+        `Jadwal otomatis: ${(await isPaused(env)) ? 'DIJEDA' : 'aktif'}`,
       ].join('\n'),
     );
+    return;
+  }
+
+  if (cmd === 'stop') {
+    const n = await stopActiveConversations(env);
+    await reply(n ? `Dihentikan: ${n} percakapan.` : 'Tidak ada percakapan yang sedang berjalan.');
+    return;
+  }
+
+  if (cmd === 'pause') {
+    await setPaused(env, true);
+    await reply('Percakapan otomatis terjadwal DIJEDA. /demo manual tetap bisa dipakai. Ketik /resume untuk melanjutkan.');
+    return;
+  }
+
+  if (cmd === 'resume') {
+    await setPaused(env, false);
+    await reply('Percakapan otomatis terjadwal AKTIF lagi.');
     return;
   }
 
@@ -281,6 +312,10 @@ export function createApp(opts: AppOptions): ExportedHandler<Env> {
         (async () => {
           const m = await maintenance(env);
           if (m.stalled || m.purged) console.log('maintenance', m);
+          if (await isPaused(env)) {
+            console.log('cron: jadwal otomatis dijeda (/pause), percakapan tidak dimulai');
+            return;
+          }
           const r = await startConversation(env, cfg, opts.deps(env, cfg), null);
           if (!r.ok) console.warn('cron: percakapan tidak dimulai', r.error);
         })(),

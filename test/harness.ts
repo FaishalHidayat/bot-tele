@@ -143,7 +143,7 @@ export class Harness {
 
 export async function resetDb(e: Env = env as unknown as Env) {
   await e.DB.batch(
-    ['conversations', 'seen_updates', 'log', 'messages', 'ai_usage', 'seen_chats'].map((t) => e.DB.prepare(`DELETE FROM ${t}`)),
+    ['conversations', 'seen_updates', 'log', 'messages', 'ai_usage', 'seen_chats', 'settings'].map((t) => e.DB.prepare(`DELETE FROM ${t}`)),
   );
 }
 

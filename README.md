@@ -174,14 +174,24 @@ log URL) atau `?key=<ADMIN_KEY>`.
 | Mulai percakapan | `GET /demo?scenario=cs_komplain` atau ketik `/demo cs_komplain` di grup (admin saja) |
 | Laporan Excel | `GET /export.xlsx?from=2026-12-01&to=2026-12-31` atau ketik `/report` di grup |
 | Laporan CSV | `GET /export` atau `/report csv 2026-12-01 2026-12-31` |
-| Bantuan | ketik `/help` di grup |
+| Bantuan | ketik `/help` di grup (menampilkan juga status jadwal otomatis) |
+| Hentikan percakapan berjalan | ketik `/stop` di grup |
+| Jeda / lanjutkan jadwal otomatis | ketik `/pause` atau `/resume` di grup (`/demo` manual tetap bisa saat dijeda) |
 | Jadwal otomatis | `crons` di `wrangler.toml` (default tiap 2 jam) |
 
 Excel berisi sheet **Log** (header tebal, lebar kolom, freeze header, autofilter) dan sheet **Ringkasan**
 (total, per hari, per pasangan bot, per skenario, per mode, persentase gagal, jumlah fallback LLM).
 
 Status di log: `sent`, `sent (fallback template: <alasan>)`, atau `failed: <pesan error Telegram>`.
-Status percakapan di D1: `active`, `done`, `failed`, `rate_limited`, `stalled`.
+Status percakapan di D1: `active`, `done`, `failed`, `rate_limited`, `stalled`, `stopped`.
+
+### Menghentikan bot
+- `/stop` (admin, di grup): semua percakapan yang sedang berjalan langsung ditandai `stopped`; balasan
+  berikutnya tidak akan dikirim karena setiap langkah harus diklaim dari percakapan berstatus `active`.
+- `/pause` (admin, di grup): Cron tetap berjalan untuk pemeliharaan, tetapi tidak memulai percakapan baru.
+  Status jeda disimpan di D1 (tabel `settings`), jadi tetap berlaku setelah deploy ulang. `/resume` membatalkannya.
+- Darurat: keluarkan bot dari grup, atau hapus jadwal di dashboard Cloudflare
+  (Workers & Pages → tg-bot-demo → Settings → Trigger Events).
 
 ## 8. Mode agentic (`MODE=llm`)
 
